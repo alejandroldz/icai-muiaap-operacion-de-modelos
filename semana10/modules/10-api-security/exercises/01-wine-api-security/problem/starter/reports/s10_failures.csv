@@ -1,0 +1,3 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,/v1/predictions,HTTPError('429 Client Error: Too Many Requests for url: /v1/predictions'),170,2026-12-01T17:15:39Z,2026-12-01T17:15:52Z
+POST,/v1/predictions [422],"CatchResponseError('expected 422, got 429')",12,2026-12-01T17:15:43Z,2026-12-01T17:15:52Z
