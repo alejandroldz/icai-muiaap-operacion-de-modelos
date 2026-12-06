@@ -36,7 +36,12 @@ class Manifiesto(BaseModel):
     #   metricas (diccionario de str a float) y version_sklearn.
     #   Pydantic convertira la fecha ISO del JSON en datetime al leerlo.
     #   Comprobacion: tests/test_artefacto.py::test_manifiesto_*
-    pass
+    
+    version_modelo: str
+    fecha_entrenamiento: datetime
+    variables: list[str]
+    metricas: dict[str, float]
+    version_sklearn: str
 
 
 @dataclass(frozen=True)
@@ -57,8 +62,19 @@ def guardar_artefacto(
     #   Construye un Manifiesto y escribelo con model_dump_json(indent=2):
     #   asi el fichero siempre cumple el contrato.
     #   Comprobacion: tests/test_artefacto.py::test_guardar_* y test_contenido_del_manifiesto
-    raise NotImplementedError("TODO 2: guardar_artefacto")
-
+    carpeta.mkdir(parents=True, exist_ok=True)
+    joblib.dump(modelo, carpeta / NOMBRE_MODELO)
+    manifiesto = Manifiesto(
+        version_modelo=version,
+        fecha_entrenamiento=datetime.now(timezone.utc),
+        variables=VARIABLES,
+        metricas=metricas,
+        version_sklearn=sklearn.__version__
+    )
+    with open(carpeta / NOMBRE_MANIFIESTO, "w", encoding="utf-8") as f:
+        f.write(manifiesto.model_dump_json(indent=2))
+        
+    return carpeta
 
 def leer_manifiesto(carpeta: Path = RUTA_ARTEFACTO) -> Manifiesto:
     """Lee y valida manifest.json."""
@@ -67,7 +83,12 @@ def leer_manifiesto(carpeta: Path = RUTA_ARTEFACTO) -> Manifiesto:
     #   Manifiesto.model_validate_json (un manifiesto incompleto debe fallar
     #   con ValidationError, no mas tarde con un KeyError).
     #   Comprobacion: tests/test_artefacto.py::test_leer_manifiesto_*
-    raise NotImplementedError("TODO 3: leer_manifiesto")
+    manifiesto_path = carpeta / NOMBRE_MANIFIESTO
+    if not manifiesto_path.exists():
+        raise FileNotFoundError("generarlo con uv run entrenar")
+    with open(manifiesto_path, "r", encoding="utf-8") as f:
+        contenido = f.read()
+    return Manifiesto.model_validate_json(contenido)
 
 
 def cargar_artefacto(carpeta: Path = RUTA_ARTEFACTO) -> Artefacto:
@@ -79,4 +100,12 @@ def cargar_artefacto(carpeta: Path = RUTA_ARTEFACTO) -> Artefacto:
     #   3) si falta model.joblib, FileNotFoundError ("uv run entrenar");
     #   4) devuelve Artefacto(modelo=..., manifiesto=...).
     #   Comprobacion: tests/test_artefacto.py::test_ida_y_vuelta_* y test_cargar_*
-    raise NotImplementedError("TODO 4: cargar_artefacto")
+    m = leer_manifiesto(carpeta)
+    if m.variables != VARIABLES:
+        raise ArtefactoIncompatible(f"Diferencia de variables: {m.variables} != {VARIABLES}")
+    modelo_path = carpeta / NOMBRE_MODELO
+    if not modelo_path.exists():
+        raise FileNotFoundError("generarlo con uv run entrenar")
+    modelo = joblib.load(modelo_path)
+    return Artefacto(modelo=modelo, manifiesto=m)
+    
