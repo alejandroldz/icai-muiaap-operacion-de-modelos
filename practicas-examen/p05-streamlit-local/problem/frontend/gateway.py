@@ -47,8 +47,13 @@ def traducir_errores(error: ValidationError) -> list[str]:
     #   - Pydantic antepone "Value error, " a los ValueError de tus
     #     validadores: quitalo (investiga str.removeprefix).
     #   Comprobacion: tests/test_gateway.py::test_traducir_*
-    raise NotImplementedError("TODO 1: traducir_errores")
-
+    list = []
+    for detalle in error.errors():
+        campo = detalle["loc"][0] if detalle["loc"] else "Reserva"
+        etiqueta = ETIQUETAS.get(campo, campo)
+        mensaje = detalle["msg"].removeprefix("Value error, ")
+        list.append(f"{etiqueta}: {mensaje}")
+    return list
 
 def consultar_modelo(valores: dict) -> Respuesta:
     """Valida los valores del formulario, llama al modelo y devuelve una Respuesta."""
@@ -61,4 +66,12 @@ def consultar_modelo(valores: dict) -> Respuesta:
     #      usuario el texto de la excepcion: puede contener rutas internas;
     #   3) si todo va bien, Respuesta(ok=True, prediccion=...).
     #   Comprobacion: tests/test_gateway.py::test_consulta_* y test_modelo_no_disponible_*
-    raise NotImplementedError("TODO 2: consultar_modelo")
+    try:
+        reserva = ReservaEntrada(**valores)
+    except ValidationError as error:
+        return Respuesta(ok=False, errores=traducir_errores(error))
+    try:
+        prediccion = predecir(reserva)
+    except (FileNotFoundError, ArtefactoIncompatible, ValidationError) as error:
+        return Respuesta(ok=False, errores=[MENSAJE_MODELO_NO_DISPONIBLE])
+    return Respuesta(ok=True, prediccion=prediccion)
