@@ -23,4 +23,7 @@ def verificar_api_key(x_api_key: Annotated[str | None, Header()] = None) -> None
     #   Compara con secrets.compare_digest sobre bytes (.encode()), no con ==.
     #   Si todo es correcto, no devuelvas nada: la peticion sigue su camino.
     #   Comprobacion: tests/test_seguridad.py (bloque TODO 2 y 3)
-    raise NotImplementedError("TODO 2: verificar_api_key")
+    key = obtener_api_key()
+    if not key or not x_api_key or not secrets.compare_digest(key.encode(), x_api_key.encode()):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=MENSAJE_NO_AUTORIZADO)
+    
