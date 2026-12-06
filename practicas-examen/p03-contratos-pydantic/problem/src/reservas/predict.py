@@ -33,15 +33,23 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, json.JSONDecodeError) as error:
         print(f"Error: no se puede leer {args.input}: {error}", file=sys.stderr)
         return 1
-
     # TODO 7: construye ReservaEntrada a partir de `datos`. Si Pydantic lanza
     #   ValidationError, escribe en sys.stderr "Error: datos de la reserva no
     #   validos" seguido de formatear_errores(error) y devuelve 2 (no imprimas
     #   nada en stdout). Si es valida, llama a predecir() e imprime el
     #   resultado en JSON (investiga model_dump_json) y devuelve 0.
     #   Comprobacion: tests/test_cli.py
-    raise NotImplementedError("TODO 7: validar la entrada y predecir")
-
+    try:
+        input = ReservaEntrada(**datos)
+        resultado = predecir(input)
+        print(resultado.model_dump_json())
+        return 0
+    except ValidationError as error:
+        print(f"Error: datos de la reserva no validos: {formatear_errores(error)}", file=sys.stderr)
+        return 2
+        
+    
+    
 
 if __name__ == "__main__":
     sys.exit(main())
