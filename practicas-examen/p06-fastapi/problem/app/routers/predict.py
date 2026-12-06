@@ -17,3 +17,7 @@ router = APIRouter(tags=["prediccion"])
 #   - Llama a predecir(entrada, artefacto) del backend: la API no repite la
 #     logica de inferencia.
 #   Comprobacion: tests/test_api.py::test_predict_*
+@router.post("/predict", response_model=PrediccionSalida)
+def predict(entrada: ReservaEntrada, artefacto: ArtefactoDep):
+    """Predice el riesgo de cancelacion de una reserva."""
+    return predecir(entrada, artefacto)
