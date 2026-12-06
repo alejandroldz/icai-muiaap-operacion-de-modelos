@@ -64,9 +64,8 @@ def crear_cliente() -> httpx.Client:
     #   - timeout = TIMEOUT_SEGUNDOS. Sin timeout, si la API se cuelga, la
     #     interfaz se queda esperando para siempre.
     #   Comprobacion: tests/test_gateway.py::test_crear_cliente_usa_la_configuracion
-    raise NotImplementedError("TODO 1: crear_cliente")
-
-
+    client = httpx.Client(base_url=API_URL, headers={"X-API-KEY": API_KEY}, timeout=TIMEOUT_SEGUNDOS)
+    return client
 def traducir_errores_api(detalle: list[dict]) -> list[str]:
     """Convierte el `detail` de un 422 de FastAPI en frases con la etiqueta del formulario."""
     # TODO 2: es lo mismo que traducir_errores() de la practica 5, pero ahora
@@ -75,8 +74,17 @@ def traducir_errores_api(detalle: list[dict]) -> list[str]:
     #   Los errores del model_validator traen loc == ["body"]: usa "Reserva".
     #   Quita el prefijo "Value error, " del mensaje.
     #   Comprobacion: tests/test_gateway.py::test_traducir_*
-    raise NotImplementedError("TODO 2: traducir_errores_api")
-
+    errores = []
+    for error in detalle:
+        loc = error.get("loc", [])
+        msg = error.get("msg", "")
+        if loc and len(loc) > 1:
+            campo = loc[1]
+        else:
+            campo = "Reserva"
+        msg = msg.replace("Value error, ", "")
+        errores.append(f"{ETIQUETAS.get(campo, campo)}: {msg}")
+    return errores
 
 def consultar_modelo(valores: dict, cliente: httpx.Client | None = None) -> Respuesta:
     """Envia la reserva a POST /predict y traduce la respuesta HTTP a una Respuesta.
@@ -99,4 +107,26 @@ def consultar_modelo(valores: dict, cliente: httpx.Client | None = None) -> Resp
     #        503 -> MENSAJE_MODELO_NO_DISPONIBLE
     #        otro -> MENSAJE_ERROR_INESPERADO
     #   Comprobacion: tests/test_gateway.py (bloques TODO 3) y tests/test_app.py
-    raise NotImplementedError("TODO 3: consultar_modelo")
+    if cliente == None:
+        cliente = crear_cliente()
+    try:
+        response = cliente.post("/predict", json=valores)
+        cliente.close()  
+        if response.status_code == 200:
+            try:
+                prediccion = PrediccionSalida.model_validate(response.json())
+                return Respuesta(ok=True, prediccion=prediccion)
+            except ValidationError:
+                return Respuesta(ok=False, errores=[MENSAJE_ERROR_INESPERADO])
+        elif response.status_code == 422:
+            errores = traducir_errores_api(response.json().get("detail", []))
+            return Respuesta(ok=False, errores=errores)
+        elif response.status_code == 401:
+            return Respuesta(ok=False, errores=[MENSAJE_NO_AUTORIZADO])
+        elif response.status_code == 503:
+            return Respuesta(ok=False, errores=[MENSAJE_MODELO_NO_DISPONIBLE])
+        else:
+            return Respuesta(ok=False, errores=[MENSAJE_ERROR_INESPERADO])
+    except httpx.RequestError:
+        return Respuesta(ok=False, errores=[MENSAJE_API_NO_DISPONIBLE])
+    
