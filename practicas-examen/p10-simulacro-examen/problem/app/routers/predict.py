@@ -7,9 +7,12 @@ from envios.inference import predecir
 from envios.schemas import EnvioEntrada, PrediccionSalida
 
 # TODO C3a: todas las rutas de este router exigen la API key.
-router = APIRouter(tags=["prediccion"])
+router = APIRouter(tags=["prediccion"], dependencies=[Depends(verificar_api_key)])
 
 
 # TODO C3b: POST /predict
 #   - cuerpo EnvioEntrada, respuesta PrediccionSalida, modelo con ModeloDep;
 #   - documenta en `responses` los codigos 401 y 503.
+@router.post("/predict", responses={401: {"description":"error"}, 503: {"description":"error"}})
+def predict(entrada: EnvioEntrada, modelo: ModeloDep) -> PrediccionSalida:
+    return predecir(entrada=entrada, modelo=modelo)
